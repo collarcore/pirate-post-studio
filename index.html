@@ -2886,7 +2886,18 @@ function makeReelPlayer(scenes,o){
     } else {
       const lk= sc.logo===true? "mp" : (sc.logo||false);
       const col= sc.color==="black"? R_INK : R_WHT, hl= sc.color==="black"? R_WHT : R_INK;   // on an orange window, orange can't stand out: highlights flip to the other colour
-      if(sc.type==="stack"){
+      if(sc.type==="stack" && sc.layout==="photo"){   // one big photo window, the text window over its lower part, the logo windows over its top left corner (like a cover slide)
+        const t=0.3, ph=(sc.photos||[])[0], im= ph? reelImgs.get(ph.key) : null, ar= im&&im.naturalWidth? im.naturalWidth/im.naturalHeight : 0.93;
+        const pb=226+62+Math.round(Math.min(990,Math.max(420,925/ar))), oy=Math.min(pb-170,1300-229);   // the photo window takes the photo's shape; the text window overlaps its lower edge
+        it.wins.push({r:[78,226,1003,pb],tb:62,body:R_WHT,open:t,img:ph? ph.key : null,title:ph? (ph.caption||"") : ""});
+        const m=rFit(rRuns(sc.text,col,hl),{w:690,b0:sz=>oy+62+sz*0.84,bottom:oy+212},92,36,1.1,800);
+        const mt=t+0.75, chars=m.lines.reduce((a,l)=>a+l.length,0);
+        it.wins.push({r:[214,oy,962,oy+229],tb:36,body:R_OR,open:t+0.45,main:true,text:{...m,x:238,b0:oy+62+m.size*0.84,t:mt,cps:30,w:800}});
+        it.typeEnd=mt+chars/30;
+        if(lk){ const t0=it.typeEnd+0.3; if(lk!=="pirati") it.wins.push({r:[140,240,293,415],tb:40,body:R_OR,open:t0,logo:"mp",title:"Mladi Pirati"});
+          if(lk==="pirati") it.wins.push({r:[140,240,293,415],tb:40,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"});
+          if(lk==="both") it.wins.push({r:[253,100,405,272],tb:36,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
+      } else if(sc.type==="stack"){
         let t=0.35;
         if(sc.headline && sc.headline.trim()){
           const h=rFit(rRuns(sc.headline,col,hl),{w:690,b0:sz=>248+(164-sz*0.73)/2+sz*0.73,bottom:400},103,40,1.12,800);
@@ -3306,7 +3317,7 @@ function renderScenes(){
       const pnote=document.createElement("p"); pnote.className="note"; pnote.textContent="Pick the Pirati logo or both logos to choose a style."; pnote.hidden=!pst.disabled; d.append(pnote);
       const ti=document.createElement("input"); ti.type="text"; ti.maxLength=60; ti.value=sc.title||""; ti.placeholder="e.g. Voli Pirate. Voli zase."; ti.oninput=()=>{ sc.title=ti.value; reelChanged(); }; field("Title bar text (optional)",ti);
     }
-    if(sc.type==="stack"){ const ly=document.createElement("select"); ly.innerHTML='<option value="">Classic (logos top right)</option><option value="mirror">Mirrored (logos top left)</option>'; ly.value=sc.layout||""; ly.onchange=()=>{ sc.layout=ly.value; reelChanged(); }; field("Layout",ly); }
+    if(sc.type==="stack"){ const ly=document.createElement("select"); ly.innerHTML='<option value="">Classic (logos top right)</option><option value="mirror">Mirrored (logos top left)</option><option value="photo">One big photo, text over its lower part</option>'; ly.value=sc.layout||""; ly.onchange=()=>{ sc.layout=ly.value; reelChanged(); }; field("Layout",ly); }
     if(sc.type==="photo"){ const ly=document.createElement("select"); ly.innerHTML='<option value="photo-top">Photo on top, text below</option><option value="text-top">Text on top, photo below</option>'; ly.value=sc.layout||"photo-top"; ly.onchange=()=>{ sc.layout=ly.value; reelChanged(); }; field("Layout",ly); }
     if(sc.type==="stack"||sc.type==="dialog"||sc.type==="photo"){ const op=document.createElement("select"); op.innerHTML='<option value="zoom">Zoom outlines (classic)</option><option value="pop">Pop</option><option value="slide">Slide up</option><option value="glitch">Glitch in</option>'; op.value=sc.open||"zoom"; op.onchange=()=>{ sc.open=op.value; reelChanged(); }; field("Windows open with",op); }
     if(sc.type==="stack"||sc.type==="photo"){
