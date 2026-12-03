@@ -2894,9 +2894,9 @@ function makeReelPlayer(scenes,o){
         const mt=t+0.75, chars=m.lines.reduce((a,l)=>a+l.length,0);
         it.wins.push({r:[214,oy,962,oy+229],tb:36,body:R_OR,open:t+0.45,main:true,text:{...m,x:238,b0:oy+62+m.size*0.84,t:mt,cps:30,w:800}});
         it.typeEnd=mt+chars/30;
-        if(lk){ const t0=it.typeEnd+0.3; if(lk!=="pirati") it.wins.push({r:[140,240,293,415],tb:40,body:R_OR,open:t0,logo:"mp",title:"Mladi Pirati"});
-          if(lk==="pirati") it.wins.push({r:[140,240,293,415],tb:40,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"});
-          if(lk==="both") it.wins.push({r:[253,100,405,272],tb:36,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
+        if(lk){ const t0=it.typeEnd+0.3;
+          if(lk==="both"){ it.wins.push({r:[253,100,405,272],tb:36,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); it.wins.push({r:[100,250,284,425],tb:40,body:R_OR,open:t0+0.25,logo:"mp",title:"Mladi Pirati"}); }
+          else it.wins.push({r:[100,250,284,425],tb:40,body:R_OR,open:t0,logo:lk==="pirati"? "pirati" : "mp",ps:sc.pstyle,title:lk==="pirati"? "Pirati" : "Mladi Pirati"}); }
       } else if(sc.type==="stack"){
         let t=0.35;
         if(sc.headline && sc.headline.trim()){
@@ -2911,7 +2911,7 @@ function makeReelPlayer(scenes,o){
         it.typeEnd=mt+chars/30;
         if(lk){ const t0=it.typeEnd+0.3; if(lk!=="pirati") it.wins.push({r:[743,482,927,690],tb:40,body:R_OR,open:t0,logo:"mp",title:"Mladi Pirati"});
           if(lk==="pirati") it.wins.push({r:[743,482,927,690],tb:40,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"});
-          if(lk==="both") it.wins.push({r:[838,364,992,540],tb:36,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
+          if(lk==="both") it.wins.push({r:[850,300,1004,476],tb:36,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
         if(mir){ const fx=r=>[1080-r[2],r[1],1080-r[0],r[3]];   // mirrored: everything flipped left-right, the text moved clear of the logo windows
           it.wins.forEach(w=>{ w.r=fx(w.r); if(w.text){ w.text.x=w.text.x-(1080-w.r[2])+w.r[0]; if(w.main && lk) w.text.top={y:700,dx:655-(743-318-24)}; } }); }
         const backs=it.wins.filter(w=>w.body===R_WHT);   // photos go into the white windows behind, the front one first
