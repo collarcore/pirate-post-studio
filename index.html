@@ -6186,10 +6186,10 @@ const MG_TYPES={
     sel:{look:["Look",[["plain","Text with a shadow"],["strips","On strips"]],"plain"],mark:["*Starred* words get",[["circle","A circle"],["under","An underline"],["cross","Crossed out"]],"circle"],pen:["Drawn lines",[["normal","Normal"],["thin","Thin"],["bold","Bold"]],"normal"]}},
   endA:{label:"End card · Logo", f:{word:"Pirati",sub:"11. oktobra glasuj proti"}, dur:3, atEnd:true, def:{x:0.5,y:0.45},
     opt:{word:["Word",true],sub:["Line under",false],upper:["Capital letters",true]},
-    sel:{bg:["Background",[["solid","Solid black"],["dim","See-through"],["none","None"]],"solid"],wave:["Flag waves",MG_WAVES,"start"]}},
+    sel:{bg:["Background",[["solid","Solid black"],["dim","See-through"],["none","None"]],"solid"],end:["At the very end",[["black","Background stays black"],["video","Background fades back to the video"]],"black"],wave:["Flag waves",MG_WAVES,"start"]}},
   endB:{label:"End card · Vote", f:{date:"11. oktobra",word:"Proti",other:"Za",boxes:"4",big:"4x proti",foot:"Predčasno še danes do 19h"}, dur:4, atEnd:true, def:{x:0.5,y:0.45},
     opt:{logo:["Flag on top",true],date:["Date strip",true],last:["Last box outlined (still to come)",false],big:["Big strip",true],foot:["Line at the bottom",true],penShadow:["Shadow under the drawn lines (ballots)",true],upper:["Capital letters",true]},
-    sel:{look:["Boxes",[["strips","Strips, one by one"],["ballot","Ballots, the answer circled"],["stamp","One big stamp"]],"strips"],pen:["Drawn lines (ballots)",[["normal","Normal"],["thin","Thin"],["bold","Bold"]],"normal"],bg:["Background",[["solid","Solid black"],["dim","See-through"],["none","None"]],"solid"],wave:["Flag waves",MG_WAVES,"off"]}}
+    sel:{look:["Boxes",[["strips","Strips, one by one"],["ballot","Ballots, the answer circled"],["stamp","One big stamp"]],"strips"],pen:["Drawn lines (ballots)",[["normal","Normal"],["thin","Thin"],["bold","Bold"]],"normal"],bg:["Background",[["solid","Solid black"],["dim","See-through"],["none","None"]],"solid"],end:["At the very end",[["black","Background stays black"],["video","Background fades back to the video"]],"black"],wave:["Flag waves",MG_WAVES,"off"]}}
 };
 const MG_COLS=[["auto","As designed"],["accent","The graphic’s colour"],["sub","Same as the subtitles"],["#000000","Black"],["#FFFFFF","White"],["#FFA500","Orange"],["#FFD400","Yellow"]];
 ["nameA","nameC","titleA","titleB","bugA","bugB","endA","endB"].forEach(k=>{ const T=MG_TYPES[k]; T.sel=T.sel||{}; T.sel={logo:["Logo",[["pixel","Pixel flag"],["round","Round logo"],["roundcut","Round logo, see-through flag"]],"pixel"],...T.sel}; Object.assign(T.sel,{flag:["Flag",[["both","Fill and outline"],["fill","Fill only"],["line","Outline only"]],"both"],flagFill:["Flag fill colour",MG_COLS,"auto",1],flagLine:["Flag outline colour",MG_COLS,"auto",1]}); });
@@ -6268,7 +6268,9 @@ function mgLayer(c){ const w=c.canvas.width, h=c.canvas.height; mgLayerCv=mgLaye
   const g=mgLayerCv.getContext("2d"); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.clearRect(0,0,w,h); g.setTransform(c.getTransform()); return g; }
 function mgDraw(c,W,H,t,items,hits){ items=items||mgItems(); if(!items.length) return false; const s=Math.min(W/360,H/640); let any=false;
   const layer=it=> /^(titleA|endA|endB)$/.test(it.type)? 2 : /^bug/.test(it.type)? 0 : 1;   // the full-screen title covers everything; logo bugs sit lowest
-  for(const it of items.slice().sort((a,b)=>layer(a)-layer(b))){ const ph=mgPhase(it,t); if(!ph) continue; any=true; c.save(); try{ const lc=mgLayer(c); lc.save(); let r=null; try{ r=mgOne(lc,W,H,s,it,ph,t); } finally{ lc.restore(); }   /* nothing (a wipe's cut-out, a transform) carries over to the next graphic or frame */ if(r){ c.setTransform(1,0,0,1,0,0); c.globalAlpha*=r.ga; if(it.shadow){ const st=it.shadow==="strong"; c.shadowColor= st? "rgba(0,0,0,0.75)" : "rgba(0,0,0,0.45)"; c.shadowBlur=s*(st? 14 : 8); c.shadowOffsetY=s*(st? 4 : 2); } c.drawImage(lc.canvas,0,0); c.shadowColor="transparent"; if(hits) hits.push({id:it.id,...r}); } }catch(e){ console.warn(e); } c.restore(); }
+  for(const it of items.slice().sort((a,b)=>layer(a)-layer(b))){ const ph=mgPhase(it,t); if(!ph) continue; any=true;
+    if(/^end[AB]$/.test(it.type) && mgSelV(it,"end")!=="video" && (mgSelV(it,"bg")||"solid")!=="none"){ c.save(); c.globalAlpha*=mgOut(mgClamp(ph.lt*(it.speed||1)/0.4))*(mgSelV(it,"bg")==="dim"? 0.7 : 1); c.fillStyle="#000"; c.fillRect(0,0,W,H); c.restore(); }   // an end card that stays black: its background fades in and then holds, while the logo and text animate out over it
+    c.save(); try{ const lc=mgLayer(c); lc.save(); let r=null; try{ r=mgOne(lc,W,H,s,it,ph,t); } finally{ lc.restore(); }   /* nothing (a wipe's cut-out, a transform) carries over to the next graphic or frame */ if(r){ c.setTransform(1,0,0,1,0,0); c.globalAlpha*=r.ga; if(it.shadow){ const st=it.shadow==="strong"; c.shadowColor= st? "rgba(0,0,0,0.75)" : "rgba(0,0,0,0.45)"; c.shadowBlur=s*(st? 14 : 8); c.shadowOffsetY=s*(st? 4 : 2); } c.drawImage(lc.canvas,0,0); c.shadowColor="transparent"; if(hits) hits.push({id:it.id,...r}); } }catch(e){ console.warn(e); } c.restore(); }
   return any; }
 // the height of capital letters in the current font: text is placed by it, so the space above and below the letters is the same
 const mgInk=(c,t)=>{ const m=c.measureText(t), L=m.actualBoundingBoxLeft||0, R=(m.actualBoundingBoxRight!=null? m.actualBoundingBoxRight : m.width); return {L,R,w:L+R}; };
@@ -6547,7 +6549,7 @@ const MG_LAY={
     const lh=X(54), lw=mgLogoW(lh), wF= (mgSelV(it,"logo")||"pixel")!=="pixel"? ["Anton",400,X(44)*mgCapH("Montserrat",900)/mgCapH("Anton",400)] : ["Montserrat",900,X(44)]; Z.mf(c,wF[2],wF[0],wF[1]); mgSpacing(c,X(0.5)); const wd=Z.up(f.word||""), ww= word? c.measureText(wd).width : 0, capA=c.measureText("H").actualBoundingBoxAscent||X(32);
     mgFont(c,X(12),"Oswald",600); mgSpacing(c,X(1.5)); const sb=Z.up(f.sub||""), sw= sub? c.measureText(sb).width : 0;
     const gw=lw+(word? X(14)+ww : 0), w=Math.max(gw,sw), h=lh+(sub? X(32) : 0);
-    return {w,h,under(v,S){ if(bg==="none") return; c.save(); c.globalAlpha*=v*S(0,0.35)*(bg==="dim"? 0.7 : 1); c.fillStyle="#000"; c.fillRect(0,0,W,H); c.restore(); },
+    return {w,h,under(v,S){ if(bg==="none" || mgSelV(it,"end")!=="video") return; c.save(); c.globalAlpha*=v*S(0,0.35)*(bg==="dim"? 0.7 : 1); c.fillStyle="#000"; c.fillRect(0,0,W,H); c.restore(); },   // "stays black": mgDraw lays the black instead, outside the graphic's fade
       draw(S){ const lt=Z.IN*Z.sp, gx=(w-gw)/2, ex= Z.sig? S(0,0.3) : 1, k= Z.sig? Math.ceil(mgClamp((lt-0.08)/0.5)*19) : 19;
       if(k>0){ c.save(); c.globalAlpha*=mgClamp(ex*2); c.beginPath(); c.rect(gx-X(6),lh*(1-k/19)-X(2),lw+X(12),lh*k/19+X(8)); c.clip(); Z.logo(c,gx,0,lh,Z.A,"#000",mgWave(mgSelV(it,"wave"),Z.lt),Z.lt); c.restore(); }
       if(word){ const p=S(5,0.5); c.save(); c.beginPath(); c.rect(gx+lw+X(6),-X(10),ww+X(30),lh+X(20)); c.clip(); Z.mf(c,wF[2],wF[0],wF[1]); mgSpacing(c,X(0.5)); c.fillStyle="#fff"; c.textBaseline="alphabetic"; c.globalAlpha*=mgClamp(p*1.5); c.fillText(wd,gx+lw+X(14)-(1-mgOut(p))*(ww*0.7+X(14)),lh/2+capA/2); c.restore(); }
@@ -6563,7 +6565,7 @@ const MG_LAY={
     else { Z.mf(c,X(58),"Anton"); mgSpacing(c,0); stw=mgInk(c,wd).w; const ca=c.measureText(wd).actualBoundingBoxAscent||X(46); bw=stw+X(44); bh=ca+X(40); }
     const lh=X(48), gap=X(14), pos={}; let y=0; if(logo){ pos.logo=y; y+=lh+gap; } if(dm){ pos.date=y; y+=dm.h+gap; } pos.box=y; y+=bh+gap; if(bm){ pos.big=y; y+=bm.h+gap; } if(fl.length){ pos.foot=y; y+=fl.length*X(17); } else y-=gap;
     const w=Math.max(X(200),bw+X(24),dm? dm.w : 0,bm? bm.w : 0,flw), h=y, bx=(w-bw)/2, tb=0.55, step= look==="ballot"? 0.4 : 0.3, tEnd=tb+(look==="stamp"? 0.4 : n*step)+0.15;
-    return {w,h,under(v,S){ if(bg==="none") return; c.save(); c.globalAlpha*=v*S(0,0.35)*(bg==="dim"? 0.7 : 1); c.fillStyle="#000"; c.fillRect(0,0,W,H); c.restore(); },
+    return {w,h,under(v,S){ if(bg==="none" || mgSelV(it,"end")!=="video") return; c.save(); c.globalAlpha*=v*S(0,0.35)*(bg==="dim"? 0.7 : 1); c.fillStyle="#000"; c.fillRect(0,0,W,H); c.restore(); },   // "stays black": mgDraw lays the black instead, outside the graphic's fade
       draw(S){ const lt=Z.IN*Z.sp, ex=S(0,0.3);
       if(logo){ const k=Math.ceil(mgClamp((lt-0.05)/0.45)*19), lw=mgLogoW(lh); if(k>0){ c.save(); c.globalAlpha*=mgClamp(ex*2); c.beginPath(); c.rect((w-lw)/2-X(6),pos.logo+lh*(1-k/19)-X(2),lw+X(12),lh*k/19+X(8)); c.clip(); Z.logo(c,(w-lw)/2,pos.logo,lh,Z.A,"#000",mgWave(mgSelV(it,"wave"),Z.lt),Z.lt); c.restore(); } }
       if(dm) mgStripDraw(c,Z,X,dm,(w-dm.w)/2,pos.date,"ab",Z.ink,Math.min(ex,mgClamp((lt-0.3)/0.4)),false,-1.2*Math.PI/180);
@@ -6727,8 +6729,9 @@ function mgEditor(){ const ed=$("mgedit"), it=mgCur(); ed.hidden=!it; if(!it) re
     if(k==="flagFill"||k==="flagLine"){ const fl=mgSelV(it,"flag"); if(lgR){ l.textContent= k==="flagFill"? "Circle colour" : "Flag colour"; se.disabled= k==="flagLine" && mgSelV(it,"logo")==="roundcut"; se.title= se.disabled? "The flag is see-through with this logo" : ""; }
       else { se.disabled= (k==="flagFill" && fl==="line") || (k==="flagLine" && fl==="fill"); se.title= se.disabled? "Not drawn with this flag choice" : ""; } }
     if((k==="flag"||k==="wave") && lgR){ se.disabled=true; se.title="Only for the pixel flag"; }
+    if(k==="end" && (mgSelV(it,"bg")||"solid")==="none"){ se.disabled=true; se.title="No background to keep: Background is set to None"; }
     if(pick){ const row=document.createElement("div"); row.className="mgcolrow"; row.append(se,pick); wrap.append(l,row); } else wrap.append(l,se); sb.append(wrap);
-    if(k==="flag"||k==="numStyle"||k==="logo") se.addEventListener("change",()=>mgEditor());
+    if(k==="flag"||k==="numStyle"||k==="logo"||k==="bg") se.addEventListener("change",()=>mgEditor());
     if(se.disabled && se.title){ const n=document.createElement("p"); n.className="note fieldwhy"; n.textContent=se.title; wrap.append(n); } }
   $("mgstart").value=it.start.toFixed(1); $("mgdur").value=(it.dur||3).toFixed(1); $("mgwhole").checked=!!it.whole; $("mgdur").disabled=!!it.whole;
   { const a=it.accent||"#FFA500", list=[...$("mgcolor").options].map(o=>o.value.toLowerCase()), own=!list.includes(a.toLowerCase()); $("mgcolor").value= own? "custom" : $("mgcolor").options[list.indexOf(a.toLowerCase())].value; $("mgcolorpick").hidden=!own; if(/^#/.test(a)) $("mgcolorpick").value=a; }
