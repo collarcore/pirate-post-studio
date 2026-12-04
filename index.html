@@ -2967,14 +2967,14 @@ function makeReelPlayer(scenes,o){
     if(t<p.t) return; const T=typed(p.lines,p.t,t,p.cps||cps); c.font=rFont(p.w||700,p.size); c.textBaseline="alphabetic";
     const adv=c.measureText("M").width, marks=[];
     T.out.forEach((l,i)=>{ const y=p.b0+i*p.pitch; let x=p.x+(p.top && y-p.size*0.8<p.top.y? p.top.dx : 0), run="", col=null;
-      const flush=()=>{ if(run){ const w=c.measureText(run).width; c.fillStyle= col==="MARK"? R_INK : col; c.fillText(run,x,y); if(col==="MARK"){ const m=c.measureText(run.trimEnd()); marks.push([x,y,run.trimEnd(),m.actualBoundingBoxLeft||0,m.actualBoundingBoxRight||w,m.actualBoundingBoxAscent||p.size*0.73,Math.max(0,m.actualBoundingBoxDescent||0)]); } x+=w; run=""; } };
+      const flush=()=>{ if(run){ const w=c.measureText(run).width; c.fillStyle= col==="MARK"? R_INK : col; c.fillText(run,x,y); if(col==="MARK"){ const tx=run.trimEnd(), m=c.measureText(tx); marks.push([x,y,tx,m.width,m.fontBoundingBoxAscent||p.size*0.98,m.fontBoundingBoxDescent||p.size*0.26]); } x+=w; run=""; } };
       for(const ch of l){ if(ch.col!==col){ flush(); col=ch.col; } run+=ch.ch; } flush();
       const cw=p.size*0.56;
       if(cursor && i===T.cur && (!maxX || x+3+cw<=maxX) && (!T.done || (blink && Math.floor(t*2.2)%2===0))){ c.fillStyle= l.length? (l[l.length-1].col==="MARK"? R_INK : l[l.length-1].col) : (((p.lines[i][0]||{}).col==="MARK"? R_INK : (p.lines[i][0]||{}).col)||R_WHT); c.fillRect(x+3,y-p.size*0.74,cw,p.size*0.9); } });
-    // marked words: once all the text is typed they get selected, like dragging over text on screen: a black selection sweeps across and the letters inside turn orange (even margins round the letters' ink)
+    // marked words: once all the text is typed they get selected, like dragging over text on screen: a black selection sweeps across and the letters inside turn orange (the box covers the characters' cells, like a real text selection)
     if(marks.length && T.done && cursor){ const total=p.lines.reduce((a,l)=>a+l.length,0), te=p.t+total/(p.cps||cps), k=rClamp((t-te-0.3)/0.45,0,1);
-      if(k>0){ const e=k<0.5? 2*k*k : 1-Math.pow(-2*k+2,2)/2, pad=Math.round(p.size*0.13); c.save();
-        marks.forEach(([mx,my,txt,L,R,A,D])=>{ const x0=Math.round(mx-L-pad), x1=Math.round(mx+R+pad), y0=Math.round(my-A-pad), y1=Math.round(my+D+pad-p.size*0.035), xe=x0+(x1-x0)*e;
+      if(k>0){ const e=k<0.5? 2*k*k : 1-Math.pow(-2*k+2,2)/2; c.save();
+        marks.forEach(([mx,my,txt,W,A,D])=>{ const x0=Math.round(mx), x1=Math.round(mx+W), y0=Math.round(my-A), y1=Math.round(my+D), xe=x0+(x1-x0)*e;
           c.fillStyle=R_INK; c.fillRect(x0,y0,xe-x0,y1-y0); c.save(); c.beginPath(); c.rect(x0,y0,xe-x0,y1-y0); c.clip(); c.fillStyle=R_OR; c.fillText(txt,mx,my); c.restore(); });
         c.restore(); } }
   }
