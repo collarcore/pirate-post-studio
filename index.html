@@ -811,7 +811,7 @@ canvas{display:none}
             <div class="row"><label for="reelvol">Sound volume</label><output id="o-reelvol"></output><input type="range" id="reelvol" min="10" max="100" value="80"></div>
             <label class="check"><input type="checkbox" id="reelhum" checked> Faint CRT hum under it</label>
             <label class="check"><input type="checkbox" id="reelmus" checked> Background music (made here, no licence needed)</label>
-            <div class="group" style="gap:6px;border:0;padding:0"><label for="reelmstyle" class="label">Music style</label><select id="reelmstyle"><option value="pulse">Dark synth pulse (110 BPM)</option><option value="chip">Slow chiptune (88 BPM)</option><option value="drone">Ambient drone with a ticking clock</option><option value="synthwave">Synthwave drive (100 BPM)</option><option value="keys">Slow electric piano (72 BPM)</option><option value="techno">Minimal techno (120 BPM)</option><option value="glitch">Glitch, broken beat (96 BPM)</option><option value="lofi">Lo-fi hip hop (78 BPM)</option><option value="upbeat">Upbeat explainer, piano and claps (116 BPM)</option><option value="house">Deep house (122 BPM)</option><option value="cinematic">Cinematic, warm and hopeful</option><option value="trap">Chill trap (140 BPM)</option></select></div>
+            <div class="group" style="gap:6px;border:0;padding:0"><label for="reelmstyle" class="label">Music style</label><select id="reelmstyle"><option value="pulse">Dark synth pulse (110 BPM)</option><option value="chip">Slow chiptune (88 BPM)</option><option value="drone">Ambient drone with a ticking clock (60 BPM)</option><option value="synthwave">Synthwave drive (100 BPM)</option><option value="keys">Slow electric piano (72 BPM)</option><option value="techno">Minimal techno (120 BPM)</option><option value="glitch">Glitch, broken beat (96 BPM)</option><option value="lofi">Lo-fi hip hop (78 BPM)</option><option value="upbeat">Upbeat explainer, piano and claps (116 BPM)</option><option value="house">Deep house (122 BPM)</option><option value="cinematic">Cinematic, warm and hopeful</option><option value="trap">Chill trap (140 BPM)</option></select></div>
             <div class="row"><label for="reelmvol">Music volume</label><output id="o-reelmvol"></output><input type="range" id="reelmvol" min="10" max="100" value="45"></div>
             <p class="note" id="reelmusnote">The music lifts when the last scene starts, and its key and chords stay the same for every reel, so a series of reels sounds like one campaign. Turn on Sound above to use it.</p>
             <div class="btnrow"><button type="button" id="reelwav">Download sound (WAV)</button></div>
@@ -3263,12 +3263,12 @@ function reelMusic(style,N,SR,lift){
     const fi=Math.round(0.35*SR), fo=Math.round(0.9*SR);   /* short, so the reel loops without a long dip */ for(let i=0;i<fi&&i<N;i++) out[i]*=i/fi; for(let i=0;i<fo&&i<N;i++) out[N-1-i]*=i/fo;
     return out; }
   if(style==="drone"){
-    const bar=4.8;   // a chord every 4.8 s, slow overlapping pads
+    const beat=1, bar=beat*4;   // 60 BPM, like a real clock: a chord every 4 ticks, slow overlapping pads
     for(let b=0, t=0; t<T; b++, t+=bar){ const ch=CH[b%4], up=t>=lift;
       tone(t,bar,ch[0]-12,"saw",0.16,380,1.2,1.6,1); tone(t,bar,ch[0]-12,"saw",0.16,380,1.2,1.6,1.004);
       ch.forEach(m=>tone(t,bar,m,"sin",0.07,0,1.4,1.6));
       if(up) ch.forEach(m=>tone(t,bar,m+12,"tri",0.05,1800,1.0,1.6)); }
-    for(let t=0.5; t<T; t+=1) tick(t, t>=lift? 0.05 : 0.035, 0.004, true);
+    for(let k=0, t=0; t<T; k++, t=k*beat) tick(t, (t>=lift? 0.05 : 0.035)*(k%4? 1 : 1.3), 0.004, true);   // the clock ticks on the beat, a touch louder as each chord comes in
     if(lift<T) swell(Math.max(0,lift-2.4),lift,0.06);
     return out; }
   const bpm= style==="chip"? 88 : 110, beat=60/bpm, bar=beat*4;
