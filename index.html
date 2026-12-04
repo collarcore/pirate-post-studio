@@ -2770,6 +2770,7 @@ $("animexport").onclick=()=>runExport(false);
 // test hook: the export's own frames and sound, one at a time (for rendering long reels outside the browser's encoder)
 window.__vid={ info:()=>{ const A=animSettings(), s=videoSettings(); return {len:A.len,W:s.W,H:s.H}; },
   frame:(t,q)=>{ const A=animSettings(), s=videoSettings(), seed=$("seed").value||"seed"; if(!window.__vcv) window.__vcv=document.createElement("canvas"); renderFrame(window.__vcv,seed,s,t,A); return window.__vcv.toDataURL("image/jpeg",q||0.95); },
+  music:(st,sec,eq)=>{ const SR=16000, m0=reelMusic(st,Math.round(sec*SR),SR,null), m=eq? reelPhoneEQ(m0,SR) : m0; return Array.from(m.filter((_,i)=>true)).map(x=>Math.round(x*1000)/1000); },
   wav:()=>{ const A=animSettings(); if(!A.reel) return null; const b=wavBytes(reelSound(A.reel,reelSndOpts())); let out=""; for(let i=0;i<b.length;i+=0x8000) out+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(out); } };
 $("postexport").onclick=()=>runExport(true);
 
@@ -3110,6 +3111,14 @@ function makeReelPlayer(scenes,o){
 }
 // ---- the sound track: synthesised from the reel's own timeline (no samples, nothing to license)
 function reelSndOpts(){ return {vol:+$("reelvol").value/100, hum:$("reelhum").checked, music: $("reelmus").checked? $("reelmstyle").value : "", mvol:+$("reelmvol").value/100}; }
+// The generated music is almost all bass (95%+ of its energy under 300 Hz), which phone speakers can't play: on a phone you'd hear the clicks and hardly any music.
+// Two filters fix the balance: a high-pass that thins out the deep bass (under ~120 Hz), then a broad lift around 1–3 kHz where melody and chords live.
+function reelPhoneEQ(x,SR){ const bq=(type,f0,Q,gainDb)=>{ const w=2*Math.PI*f0/SR, cs=Math.cos(w), sn=Math.sin(w), al=sn/(2*Q), A=Math.pow(10,(gainDb||0)/40); let b0,b1,b2,a0,a1,a2;
+    if(type==="hp"){ b0=(1+cs)/2; b1=-(1+cs); b2=(1+cs)/2; a0=1+al; a1=-2*cs; a2=1-al; }
+    else { b0=1+al*A; b1=-2*cs; b2=1-al*A; a0=1+al/A; a1=-2*cs; a2=1-al/A; }   // peaking
+    return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0]; };
+  const run=(c,inp)=>{ const out=new Float32Array(inp.length); let x1=0,x2=0,y1=0,y2=0; for(let i=0;i<inp.length;i++){ const x0=inp[i], y0=c[0]*x0+c[1]*x1+c[2]*x2-c[3]*y1-c[4]*y2; out[i]=y0; x2=x1; x1=x0; y2=y1; y1=y0; } return out; };
+  let y=run(bq("hp",120,0.707),x); y=run(bq("hp",120,0.707),y); y=run(bq("pk",1800,0.6,7),y); return y; }
 function reelSound(player,o){
   const SR=48000, N=Math.ceil((player.END)*SR), mix=new Float32Array(N);
   let seed=7; const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }, gauss=()=>{ let s=0; for(let i=0;i<4;i++) s+=rnd(); return (s-2)*1.7; };
@@ -3133,7 +3142,7 @@ function reelSound(player,o){
   if(o.hum){ let p=0; for(let i=0;i<N;i++){ const tt=i/SR; const x=gauss(); const hs=(x-p)*0.5; p=x; mix[i]+=0.010*Math.sin(2*Math.PI*50*tt)+0.006*Math.sin(2*Math.PI*100*tt)+0.0025*Math.sin(2*Math.PI*150*tt)+hs*0.004; } }
   if(o.music){ let sp=1e-9; for(let i=0;i<N;i++) sp=Math.max(sp,Math.abs(mix[i]));
     const its=player.items||[], lift= its.length>1? its[its.length-1].start : 1e9;
-    const m=reelMusic(o.music,N,SR,lift); let mp=1e-9; for(let i=0;i<N;i++) mp=Math.max(mp,Math.abs(m[i]));
+    const m=reelPhoneEQ(reelMusic(o.music,N,SR,lift),SR); let mp=1e-9; for(let i=0;i<N;i++) mp=Math.max(mp,Math.abs(m[i]));
     const g=sp*1.1*(o.mvol??0.45)/mp; for(let i=0;i<N;i++) mix[i]+=m[i]*g; }   // the clicks are spiky (high peak, little energy), so the music is set well above their peak to sit level with them
   const fade=Math.round(0.25*SR); for(let i=0;i<fade&&i<N;i++){ mix[i]*=i/fade; mix[N-1-i]*=i/fade; }
   let pk=1e-9; for(let i=0;i<N;i++) pk=Math.max(pk,Math.abs(mix[i]));
