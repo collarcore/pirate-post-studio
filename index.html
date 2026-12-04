@@ -2826,7 +2826,7 @@ function rWrap(chars,adv,widthAt){
     while(word.length>room()){ if(line.length){ lines.push(line); line=[]; } lines.push(word.slice(0,room())); word=word.slice(room()); }
     const need=(line.length? line.length+1 : 0)+word.length;
     if(line.length && need>room()){ lines.push(line); line=[]; }
-    if(line.length) line.push({ch:" ",col:word[0].col}); line.push(...word); word=[]; };
+    if(line.length){ const pc=line[line.length-1].col, nc=word[0].col; line.push({ch:" ",col: nc==="INV" && pc!=="INV"? pc : nc}); } line.push(...word); word=[]; };   // a boxed highlight doesn't start with the space before it
   for(const c of chars){
     if(c.ch==="\n"){ flushWord(); lines.push(line); line=[]; continue; }
     if(c.ch===" "){ flushWord(); continue; }
@@ -2867,7 +2867,7 @@ function makeReelPlayer(scenes,o){
       const top= hgt<1390*0.62 ? Math.round((1390-hgt)/2) : 118;   // short text sits in the middle
       const n=fit.lines.reduce((a,l)=>a+l.length,0);
       it.page={x:72,b0:top+fit.size*0.73,pitch:fit.pitch,size:fit.size,lines:fit.lines,t:0.05,overflow:fit.overflow};
-      it.typeEnd=0.05+n/cps; it.clear=Math.max(it.typeEnd+3,rWords(sc.text)/(wpm/60)); it.erase=eraseLen(n); it.dur=it.clear+it.erase+0.25;
+      it.typeEnd=0.05+n/cps; it.clear=Math.max(it.typeEnd+3,rWords(sc.text)/(wpm/60),it.typeEnd+0.5*rWords(sc.text)/(wpm/60)+1.5); it.erase=eraseLen(n); it.dur=it.clear+it.erase+0.25;   // once it's all there, at least half the reading time again, so the end can be read too
     } else if(sc.type==="banner"){   // the news ticker: the orange tape from the slides, its text scrolling like a stock-market screen; optional text typed below
       const hasText=String(sc.text||"").replace(/\*/g,"").trim().length>0, label=String(sc.headline||"").trim().toLocaleUpperCase("sl");
       const y= hasText? 400 : 640, ang=(+(sc.btilt??-3.4)||0)*Math.PI/180, t0=0.15, H=196, speed=+sc.bspeed||230, tag=String(sc.blabel||"").trim().toLocaleUpperCase("sl"), AF=n=>`400 ${n}px Anton, Impact, "Arial Narrow", sans-serif`;
@@ -2885,7 +2885,7 @@ function makeReelPlayer(scenes,o){
       it.banner=b; it.closeAt=b.exit; it.dur=b.exit+0.45+0.3;
     } else {
       const lk= sc.logo===true? "mp" : (sc.logo||false);
-      const col= sc.color==="black"? R_INK : R_WHT, hl= sc.color==="black"? R_WHT : R_INK;   // on an orange window, orange can't stand out: highlights flip to the other colour
+      const col= sc.color==="black"? R_INK : R_WHT, hl= sc.color==="black"? "INV" : R_INK;   // on an orange window, orange can't stand out: with white text highlights go black; with black text they go into a black box (white on orange reads badly)
       if(sc.type==="stack" && sc.layout==="photo"){   // one big photo window, the text window over its lower part, the logo windows over its top left corner (like a cover slide)
         const t=0.3, ph=(sc.photos||[])[0], im= ph? reelImgs.get(ph.key) : null, ar= im&&im.naturalWidth? im.naturalWidth/im.naturalHeight : 0.93;
         const pb=226+62+Math.round(Math.min(990,Math.max(420,925/ar))), oy=Math.min(pb-170,1300-229);   // the photo window takes the photo's shape; the text window overlaps its lower edge
@@ -2944,7 +2944,7 @@ function makeReelPlayer(scenes,o){
             if(segs.length){ const ys=segs.map(([li])=>484+44+d.size*0.84+li*d.pitch); it.link={segs, x0:142, cx:142+segs[0][1]+segs[0][2]*0.45, cy:ys[0]-d.size*0.3, y0:Math.min(...ys)-d.size, y1:Math.max(...ys)+d.size*0.2, x1:142+Math.max(...segs.map(s=>s[1]+s[2]))}; } } }
       }
       if(sc.type!=="photo" && sc.title){ const mw=it.wins.find(w=>w.main); if(mw) mw.title=sc.title; }
-      let read=Math.max(it.typeEnd+2.5, rWords((sc.headline||"")+" "+sc.text)/(wpm/60));
+      const nw=rWords((sc.headline||"")+" "+sc.text); let read=Math.max(it.typeEnd+2.5, nw/(wpm/60), it.typeEnd+0.5*nw/(wpm/60)+1.5);   // once the text is all there, at least half its reading time again
       if(it.pageText){ it.eraseAt=read; it.erase=eraseLen(it.pageText.lines.reduce((a,l)=>a+l.length,0)); read+=it.erase+0.2; }
       const main=it.wins.find(w=>w.main), [x0,y0,x1]=main.r, X=[x1-main.tb*0.75,y0+main.tb/2];
       if(pointer && it.link){ const hs=read-0.9; it.path=[[0,1000,"off"],[hs-0.9,1000,"off"],[hs,it.link.cx,it.link.cy],[read+1.6,it.link.cx,it.link.cy],[read+2.4,1000,"off"]]; it.hover=[hs,read+1.6]; it.closeAt=read+1.7; }
@@ -2966,10 +2966,10 @@ function makeReelPlayer(scenes,o){
     if(t<p.t) return; const T=typed(p.lines,p.t,t,p.cps||cps); c.font=rFont(p.w||700,p.size); c.textBaseline="alphabetic";
     const adv=c.measureText("M").width;
     T.out.forEach((l,i)=>{ const y=p.b0+i*p.pitch; let x=p.x+(p.top && y-p.size*0.8<p.top.y? p.top.dx : 0), run="", col=null;
-      const flush=()=>{ if(run){ c.fillStyle=col; c.fillText(run,x,y); x+=c.measureText(run).width; run=""; } };
+      const flush=()=>{ if(run){ const w=c.measureText(run).width; if(col==="INV"){ const px=Math.round(p.size*0.12); c.fillStyle=R_INK; c.fillRect(x-px,y-p.size*0.86,w+px*2,p.size*1.12); c.fillStyle=R_OR; } else c.fillStyle=col; c.fillText(run,x,y); x+=w; run=""; } };
       for(const ch of l){ if(ch.col!==col){ flush(); col=ch.col; } run+=ch.ch; } flush();
       const cw=p.size*0.56;
-      if(cursor && i===T.cur && (!maxX || x+3+cw<=maxX) && (!T.done || (blink && Math.floor(t*2.2)%2===0))){ c.fillStyle= l.length? l[l.length-1].col : ((p.lines[i][0]||{}).col||R_WHT); c.fillRect(x+3,y-p.size*0.74,cw,p.size*0.9); } });
+      if(cursor && i===T.cur && (!maxX || x+3+cw<=maxX) && (!T.done || (blink && Math.floor(t*2.2)%2===0))){ c.fillStyle= l.length? (l[l.length-1].col==="INV"? R_INK : l[l.length-1].col) : (((p.lines[i][0]||{}).col==="INV"? R_INK : (p.lines[i][0]||{}).col)||R_WHT); c.fillRect(x+3,y-p.size*0.74,cw,p.size*0.9); } });
   }
   function eraseText(p,u,e0,E){ const total=p.lines.reduce((a,l)=>a+l.length,0), n=Math.round(total*(1-rClamp((u-e0)/E,0,1))); if(n>0) drawText({...p,t:0,cps:1},n,false); }
   function xIcon(x,y,s,inv){ if(inv){ c.fillStyle=R_INK; c.fillRect(x-s*0.8,y-s*0.8,s*1.6,s*1.6); } c.strokeStyle=inv?R_WHT:R_INK; c.lineWidth=2.6; c.beginPath(); c.moveTo(x-s/2,y-s/2); c.lineTo(x+s/2,y+s/2); c.moveTo(x+s/2,y-s/2); c.lineTo(x-s/2,y+s/2); c.stroke(); }
