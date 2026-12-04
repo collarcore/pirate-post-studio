@@ -2826,7 +2826,7 @@ function rWrap(chars,adv,widthAt){
     while(word.length>room()){ if(line.length){ lines.push(line); line=[]; } lines.push(word.slice(0,room())); word=word.slice(room()); }
     const need=(line.length? line.length+1 : 0)+word.length;
     if(line.length && need>room()){ lines.push(line); line=[]; }
-    if(line.length){ const pc=line[line.length-1].col, nc=word[0].col; line.push({ch:" ",col: nc==="INV" && pc!=="INV"? pc : nc}); } line.push(...word); word=[]; };   // a boxed highlight doesn't start with the space before it
+    if(line.length){ const pc=line[line.length-1].col, nc=word[0].col; line.push({ch:" ",col: nc==="MARK" && pc!=="MARK"? pc : nc}); } line.push(...word); word=[]; };   // a boxed highlight doesn't start with the space before it
   for(const c of chars){
     if(c.ch==="\n"){ flushWord(); lines.push(line); line=[]; continue; }
     if(c.ch===" "){ flushWord(); continue; }
@@ -2885,7 +2885,7 @@ function makeReelPlayer(scenes,o){
       it.banner=b; it.closeAt=b.exit; it.dur=b.exit+0.45+0.3;
     } else {
       const lk= sc.logo===true? "mp" : (sc.logo||false);
-      const col= sc.color==="black"? R_INK : R_WHT, hl= sc.color==="black"? "INV" : R_INK;   // on an orange window, orange can't stand out: with white text highlights go black; with black text they go into a black box (white on orange reads badly)
+      const col= sc.color==="black"? R_INK : R_WHT, hl= sc.color==="black"? "MARK" : R_INK;   // on an orange window, orange can't stand out: with white text highlights go black; with black text they are typed in black and then circled by hand
       if(sc.type==="stack" && sc.layout==="photo"){   // one big photo window, the text window over its lower part, the logo windows over its top left corner (like a cover slide)
         const t=0.3, ph=(sc.photos||[])[0], im= ph? reelImgs.get(ph.key) : null, ar= im&&im.naturalWidth? im.naturalWidth/im.naturalHeight : 0.93;
         const pb=226+62+Math.round(Math.min(990,Math.max(420,925/ar))), oy=Math.min(pb-170,1300-229);   // the photo window takes the photo's shape; the text window overlaps its lower edge
@@ -2964,12 +2964,18 @@ function makeReelPlayer(scenes,o){
     return {out, cur: cur<0? lines.length-1 : cur, done: cur<0}; }
   function drawText(p,t,blink,maxX,cursor=true){
     if(t<p.t) return; const T=typed(p.lines,p.t,t,p.cps||cps); c.font=rFont(p.w||700,p.size); c.textBaseline="alphabetic";
-    const adv=c.measureText("M").width;
+    const adv=c.measureText("M").width, marks=[];
     T.out.forEach((l,i)=>{ const y=p.b0+i*p.pitch; let x=p.x+(p.top && y-p.size*0.8<p.top.y? p.top.dx : 0), run="", col=null;
-      const flush=()=>{ if(run){ const w=c.measureText(run).width; if(col==="INV"){ const px=Math.round(p.size*0.12); c.fillStyle=R_INK; c.fillRect(x-px,y-p.size*0.86,w+px*2,p.size*1.12); c.fillStyle=R_OR; } else c.fillStyle=col; c.fillText(run,x,y); x+=w; run=""; } };
+      const flush=()=>{ if(run){ const w=c.measureText(run).width; c.fillStyle= col==="MARK"? R_INK : col; c.fillText(run,x,y); if(col==="MARK") marks.push([x,y,w]); x+=w; run=""; } };
       for(const ch of l){ if(ch.col!==col){ flush(); col=ch.col; } run+=ch.ch; } flush();
       const cw=p.size*0.56;
-      if(cursor && i===T.cur && (!maxX || x+3+cw<=maxX) && (!T.done || (blink && Math.floor(t*2.2)%2===0))){ c.fillStyle= l.length? (l[l.length-1].col==="INV"? R_INK : l[l.length-1].col) : (((p.lines[i][0]||{}).col==="INV"? R_INK : (p.lines[i][0]||{}).col)||R_WHT); c.fillRect(x+3,y-p.size*0.74,cw,p.size*0.9); } });
+      if(cursor && i===T.cur && (!maxX || x+3+cw<=maxX) && (!T.done || (blink && Math.floor(t*2.2)%2===0))){ c.fillStyle= l.length? (l[l.length-1].col==="MARK"? R_INK : l[l.length-1].col) : (((p.lines[i][0]||{}).col==="MARK"? R_INK : (p.lines[i][0]||{}).col)||R_WHT); c.fillRect(x+3,y-p.size*0.74,cw,p.size*0.9); } });
+    // circled words: a pen ring drawn round each once all the text is typed
+    if(marks.length && T.done && cursor){ const total=p.lines.reduce((a,l)=>a+l.length,0), te=p.t+total/(p.cps||cps), k=rClamp((t-te-0.25)/0.5,0,1);
+      if(k>0){ const e=1-Math.pow(1-k,3); c.save(); c.strokeStyle=R_INK; c.lineCap="round"; c.lineJoin="round"; c.lineWidth=Math.max(3,p.size*0.085);
+        marks.forEach(([mx,my,mw],j)=>{ const cx=mx+mw/2, cy=my-p.size*0.33, rx=mw/2+p.size*0.38, ry=p.size*0.6, a0=-2.55+j*0.4, sweep=2*Math.PI*1.12*e, n=Math.max(8,Math.round(64*e));
+          c.beginPath(); for(let q=0;q<=n;q++){ const a=a0+sweep*q/n, f=1+0.07*q/n; const px=cx+Math.cos(a)*rx*f, py=cy+Math.sin(a)*ry*(1+0.05*Math.sin(a*2))*f + 0.05*p.size*q/n; q? c.lineTo(px,py) : c.moveTo(px,py); } c.stroke(); });
+        c.restore(); } }
   }
   function eraseText(p,u,e0,E){ const total=p.lines.reduce((a,l)=>a+l.length,0), n=Math.round(total*(1-rClamp((u-e0)/E,0,1))); if(n>0) drawText({...p,t:0,cps:1},n,false); }
   function xIcon(x,y,s,inv){ if(inv){ c.fillStyle=R_INK; c.fillRect(x-s*0.8,y-s*0.8,s*1.6,s*1.6); } c.strokeStyle=inv?R_WHT:R_INK; c.lineWidth=2.6; c.beginPath(); c.moveTo(x-s/2,y-s/2); c.lineTo(x+s/2,y+s/2); c.moveTo(x+s/2,y-s/2); c.lineTo(x-s/2,y+s/2); c.stroke(); }
@@ -3114,7 +3120,7 @@ function reelSound(player,o){
   const blip=(f0,f1,d)=>{ const n=Math.round(d*SR), s=new Float32Array(n); let ph=0; for(let i=0;i<n;i++){ const tt=i/SR; ph+=2*Math.PI*(f0+(f1-f0)*i/n)/SR; s[i]=Math.tanh(3*Math.sin(ph))*Math.min(1,tt/0.003)*Math.exp(-tt/(d/3))*0.35; } return s; };
   let lastKey=-1;
   for(const e of player.events()){
-    if(e.k==="key"){ if(e.t-lastKey<0.045) continue; lastKey=e.t; add(key(0.55+rnd()*0.45),e.t,0.5); }
+    if(e.k==="key"){ if(e.t-lastKey<0.085) continue; lastKey=e.t; add(key(0.55+rnd()*0.45),e.t,0.4); }   // at most ~12 clicks a second: faster typing would blur into a hiss
     else if(e.k==="open") add(blip(520,1040,0.09),e.t,0.55);
     else if(e.k==="close") add(blip(900,420,0.09),e.t,0.45);
     else if(e.k==="click"){ add(key(0.9),e.t,0.7); add(key(0.6),e.t+0.07,0.7); }
@@ -3128,7 +3134,7 @@ function reelSound(player,o){
   if(o.music){ let sp=1e-9; for(let i=0;i<N;i++) sp=Math.max(sp,Math.abs(mix[i]));
     const its=player.items||[], lift= its.length>1? its[its.length-1].start : 1e9;
     const m=reelMusic(o.music,N,SR,lift); let mp=1e-9; for(let i=0;i<N;i++) mp=Math.max(mp,Math.abs(m[i]));
-    const g=sp*0.5*(o.mvol??0.45)/mp; for(let i=0;i<N;i++) mix[i]+=m[i]*g; }
+    const g=sp*1.1*(o.mvol??0.45)/mp; for(let i=0;i<N;i++) mix[i]+=m[i]*g; }   // the clicks are spiky (high peak, little energy), so the music is set well above their peak to sit level with them
   const fade=Math.round(0.25*SR); for(let i=0;i<fade&&i<N;i++){ mix[i]*=i/fade; mix[N-1-i]*=i/fade; }
   let pk=1e-9; for(let i=0;i<N;i++) pk=Math.max(pk,Math.abs(mix[i]));
   // loudness: bring the average level up to about where phones play things (around -18 LUFS), with a soft limiter for the click peaks
