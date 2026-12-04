@@ -2896,8 +2896,8 @@ function makeReelPlayer(scenes,o){
         it.wins.push({r:[214,oy,962,oy+229],tb:36,body:R_OR,open:t+0.45,main:true,text:{...m,x:238,b0:oy+62+m.size*0.84,t:mt,cps:30,w:800}});
         it.typeEnd=mt+chars/30;
         if(lk){ const t0=it.typeEnd+0.3;
-          if(lk==="both"){ it.wins.push({r:[253,100,405,272],tb:36,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); it.wins.push({r:[100,250,284,425],tb:40,body:R_OR,open:t0+0.25,logo:"mp",title:"Mladi Pirati"}); }
-          else it.wins.push({r:[100,250,284,425],tb:40,body:R_OR,open:t0,logo:lk==="pirati"? "pirati" : "mp",ps:sc.pstyle,title:lk==="pirati"? "Pirati" : "Mladi Pirati"}); }
+          if(lk==="both"){ it.wins.push({r:[253,64,429,260],tb:38,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); it.wins.push({r:[100,232,276,428],tb:38,body:R_OR,open:t0+0.25,logo:"mp",title:"Mladi Pirati"}); }
+          else it.wins.push({r:[100,232,276,428],tb:38,body:R_OR,open:t0,logo:lk==="pirati"? "pirati" : "mp",ps:sc.pstyle,title:lk==="pirati"? "Pirati" : "Mladi Pirati"}); }
       } else if(sc.type==="stack"){
         let t=0.35;
         if(sc.headline && sc.headline.trim()){
@@ -2910,9 +2910,9 @@ function makeReelPlayer(scenes,o){
         const mt=t+0.7, chars=m.lines.reduce((a,l)=>a+l.length,0);
         it.wins.push({r:[270,545,1003,1128],tb:51,body:R_OR,open:t+0.45,main:true,text:{...m,x:318,b0:640+m.size*0.84,t:mt,cps:30,w:800}});
         it.typeEnd=mt+chars/30;
-        if(lk){ const t0=it.typeEnd+0.3; if(lk!=="pirati") it.wins.push({r:[743,482,927,690],tb:40,body:R_OR,open:t0,logo:"mp",title:"Mladi Pirati"});
-          if(lk==="pirati") it.wins.push({r:[743,482,927,690],tb:40,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"});
-          if(lk==="both") it.wins.push({r:[850,300,1004,476],tb:36,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
+        if(lk){ const t0=it.typeEnd+0.3; if(lk!=="pirati") it.wins.push({r:[743,482,919,678],tb:38,body:R_OR,open:t0,logo:"mp",title:"Mladi Pirati"});
+          if(lk==="pirati") it.wins.push({r:[743,482,919,678],tb:38,body:R_OR,open:t0,logo:"pirati",ps:sc.pstyle,title:"Pirati"});
+          if(lk==="both") it.wins.push({r:[850,280,1026,476],tb:38,body:R_OR,open:t0+0.25,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); }
         if(mir){ const fx=r=>[1080-r[2],r[1],1080-r[0],r[3]];   // mirrored: everything flipped left-right, the text moved clear of the logo windows
           it.wins.forEach(w=>{ w.r=fx(w.r); if(w.text){ w.text.x=w.text.x-(1080-w.r[2])+w.r[0]; if(w.main && lk) w.text.top={y:700,dx:655-(743-318-24)}; } }); }
         const backs=it.wins.filter(w=>w.body===R_WHT);   // photos go into the white windows behind, the front one first
@@ -2936,8 +2936,8 @@ function makeReelPlayer(scenes,o){
         const d=rFit(rRuns(sc.text,col,hl),{w:813,b0:sz=>484+44+sz*0.84,bottom:930,notch},84,32,1.21,800);
         it.wins.push({r:[102,426,995,957],tb:58,body:R_OR,open:0.15,main:true,text:{...d,x:142,b0:484+44+d.size*0.84,t:0.45,cps:30,w:800}});
         it.typeEnd=0.45+d.lines.reduce((a,l)=>a+l.length,0)/30;
-        if(lk==="both"){ it.wins.push({r:[716,815,901,1023],tb:40,body:R_OR,open:it.typeEnd+0.15,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); it.wins.push({r:[575,979,758,1187],tb:40,body:R_OR,open:it.typeEnd+0.4,logo:"mp",title:"Mladi Pirati"}); }
-        else if(lk) it.wins.push({r:[721,853,905,1062],tb:40,body:R_OR,open:it.typeEnd+0.15,logo:lk,ps:sc.pstyle,title: lk==="pirati"? "Pirati" : "Mladi Pirati"});
+        if(lk==="both"){ it.wins.push({r:[716,815,892,1011],tb:38,body:R_OR,open:it.typeEnd+0.15,logo:"pirati",ps:sc.pstyle,title:"Pirati"}); it.wins.push({r:[575,979,751,1175],tb:38,body:R_OR,open:it.typeEnd+0.4,logo:"mp",title:"Mladi Pirati"}); }
+        else if(lk) it.wins.push({r:[721,853,897,1049],tb:38,body:R_OR,open:it.typeEnd+0.15,logo:lk,ps:sc.pstyle,title: lk==="pirati"? "Pirati" : "Mladi Pirati"});
         // the link: where those words ended up after wrapping, to underline them
         if(sc.link && sc.link.trim()){ const want=sc.link.replace(/\*/g,"").replace(/\s+/g," ").trim(); const flat=d.lines.map(l=>l.map(c=>c.ch).join("")).join("\n");
           const at=flat.replace(/\n/g," ").indexOf(want); if(at>=0){ _rMeasure.font=rFont(800,d.size); const adv=_rMeasure.measureText("M").width; const segs=[]; let k=0;
