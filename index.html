@@ -2869,6 +2869,16 @@ function makeReelPlayer(scenes,o){
       const n=fit.lines.reduce((a,l)=>a+l.length,0);
       it.page={x:72,b0:top+fit.size*0.73,pitch:fit.pitch,size:fit.size,lines:fit.lines,t:0.05,overflow:fit.overflow};
       it.typeEnd=0.05+n/cps; it.clear=Math.max(it.typeEnd+3,rWords(sc.text)/(wpm/60),it.typeEnd+0.5*rWords(sc.text)/(wpm/60)+1.5); it.erase=eraseLen(n); it.dur=it.clear+it.erase+0.25;   // once it's all there, at least half the reading time again, so the end can be read too
+      const cuts=(sc.photos||[]).map(ph=>({ph,im:reelImgs.get(ph.key)})).filter(x=>x.im && x.im.naturalWidth);
+      if(cuts.length){   // cut-outs (heads, objects): they pop in with the word they're named by and bob to the beat, in the free space below the text (or above it)
+        const plain=String(sc.text||"").replace(/\*/g,""), n2=cuts.length, gap=40, cellW=(940-gap*(n2-1))/n2;
+        const boxH=Math.max(200,Math.min(440,1390-118-60-hgt-50)), top2=Math.max(118,Math.round((1390-(hgt+50+boxH))/2)), tb=top2+hgt;   // text and cut-outs centred together, the cut-outs below
+        it.page.b0=top2+fit.size*0.73;
+        let x=72; it.cuts=cuts.map((cu,k)=>{ const ar=cu.im.naturalWidth/cu.im.naturalHeight; let h=boxH, w=h*ar; if(w>cellW){ w=cellW; h=w/ar; }
+          const word=String(cu.ph.caption||"").trim(), at= word? plain.toLocaleLowerCase("sl").indexOf(word.toLocaleLowerCase("sl")) : -1;
+          const t0= at>=0? 0.05+(at+word.length)/cps : it.typeEnd+0.1;
+          const cx=x+cellW/2, cy=tb+50+boxH-h/2; x+=cellW+gap;
+          return {im:cu.im,w,h,cx,cy,t0,k}; }); }
     } else if(sc.type==="banner"){   // the news ticker: the orange tape from the slides, its text scrolling like a stock-market screen; optional text typed below
       const hasText=String(sc.text||"").replace(/\*/g,"").trim().length>0, label=String(sc.headline||"").trim().toLocaleUpperCase("sl");
       const y= hasText? 400 : 640, ang=(+(sc.btilt??-3.4)||0)*Math.PI/180, t0=0.15, H=196, speed=+sc.bspeed||230, tag=String(sc.blabel||"").trim().toLocaleUpperCase("sl"), AF=n=>`400 ${n}px Anton, Impact, "Arial Narrow", sans-serif`;
@@ -2982,6 +2992,13 @@ function makeReelPlayer(scenes,o){
           c.fillStyle=R_INK; c.fillRect(x0,y0,xe-x0,y1-y0); c.save(); c.beginPath(); c.rect(x0,y0,xe-x0,y1-y0); c.clip(); c.fillStyle=R_OR; c.fillText(txt,mx,my); c.restore(); });
         c.restore(); } }
   }
+  // cut-outs: pop in with a little overshoot, then sway and hop on the beat, each a half-beat apart, as if talking to each other; they shrink away as the text is erased
+  function drawCuts(it,u,still){ const beat=60/(o.bpm||100), T0=it.start+u;
+    for(const q of it.cuts){ if(!still && u<q.t0) continue;
+      const pin= still? 1 : rClamp((u-q.t0)/0.32,0,1), back=1+2.7*Math.pow(pin-1,3)+1.7*Math.pow(pin-1,2), pout=rClamp((u-it.clear)/0.3,0,1), k=back*(1-pout*pout*(3-2*pout));
+      if(k<=0.001) continue; const ph=T0/beat+q.k*0.5, ang= still? 0 : Math.sin(ph*Math.PI)*0.13, hop= still? 0 : Math.abs(Math.sin(ph*Math.PI))*-16;
+      c.save(); c.translate(q.cx,q.cy+q.h/2+hop); c.rotate(ang); c.scale(k,k*(1+(still?0:0.03*Math.cos(ph*Math.PI*2)))); c.shadowColor="rgba(0,0,0,0.55)"; c.shadowBlur=24; c.shadowOffsetY=8;
+      c.drawImage(q.im,-q.w/2,-q.h,q.w,q.h); c.restore(); } }
   function eraseText(p,u,e0,E){ const total=p.lines.reduce((a,l)=>a+l.length,0), n=Math.round(total*(1-rClamp((u-e0)/E,0,1))); if(n>0) drawText({...p,t:0,cps:1},n,false); }
   function xIcon(x,y,s,inv){ if(inv){ c.fillStyle=R_INK; c.fillRect(x-s*0.8,y-s*0.8,s*1.6,s*1.6); } c.strokeStyle=inv?R_WHT:R_INK; c.lineWidth=2.6; c.beginPath(); c.moveTo(x-s/2,y-s/2); c.lineTo(x+s/2,y+s/2); c.moveTo(x+s/2,y-s/2); c.lineTo(x-s/2,y+s/2); c.stroke(); }
   function rr(x,y,w,h,r){ c.beginPath(); if(c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); }
@@ -3085,6 +3102,7 @@ function makeReelPlayer(scenes,o){
     const u= still? it.stillAt : t-it.start;
     if(it.page){ const p=it.page;
       if(u<it.clear) drawText(p,u,true); else eraseText(p,u,it.clear,it.erase);
+      if(it.cuts) drawCuts(it,u,still);
       return ui; }
     const mouse= still? null : mouseAt(it,u,F.off), pressed=it.clicks.some(k=>u>=k-0.08&&u<k+0.14);
     it.active=null; for(const w of it.wins) if(w.text && u>=w.text.t && u>=w.open && (!it.active || w.text.t>=it.active.t)) it.active=w.text;   // only the newest text has a cursor
@@ -3106,7 +3124,7 @@ function makeReelPlayer(scenes,o){
     const ev=[];
     const keys=(lines,t0,rate)=>{ let i=0; for(const l of lines){ for(const ch of l){ if(ch.ch!==" ") ev.push({t:t0+i/rate,k:"key"}); i++; } } };
     for(const it of items){ const S=it.start;
-      if(it.page){ keys(it.page.lines,S+it.page.t,cps); ev.push({t:S+it.clear,k:"erase",d:it.erase}); continue; }
+      if(it.page){ keys(it.page.lines,S+it.page.t,cps); ev.push({t:S+it.clear,k:"erase",d:it.erase}); (it.cuts||[]).forEach(q=>ev.push({t:S+q.t0,k:"open"})); continue; }
       for(const w of it.wins){ ev.push({t:S+w.open-R_ZOOM,k:"open"}); ev.push({t:S+w.close,k:"close"}); if(w.text) keys(w.text.lines,S+w.text.t,w.text.cps||cps); }
       if(it.pageText){ keys(it.pageText.lines,S+it.pageText.t,cps); ev.push({t:S+it.eraseAt,k:"erase",d:it.erase}); }
       if(it.banner) for(const e of it.banner.sfx) ev.push({t:S+e.t,k:e.k});
@@ -3296,7 +3314,8 @@ function wavBytes(snd){ const n=snd.pcm.length, b=new ArrayBuffer(44+n*2), v=new
 async function aacOK(){ try{ return !!(window.AudioEncoder && (await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:48000,numberOfChannels:1,bitrate:128000})).supported); }catch(e){ return false; } }
 // ---- the builder's state and controls
 let reelScenes=[], reelCache=null;
-function reelOpts(){ return {cps:+$("reelcps").value, wpm:+$("reelwpm").value, pointer:$("reelptr").checked}; }
+function reelOpts(){ const ms=$("reelmstyle"), m=$("reelmus").checked && ms.selectedOptions[0]? /(\d+) BPM/.exec(ms.selectedOptions[0].textContent) : null;
+  return {cps:+$("reelcps").value, wpm:+$("reelwpm").value, pointer:$("reelptr").checked, bpm: m? +m[1] : 100}; }   // bpm: cut-outs bob to the music's beat
 function reelPlayer(){ const key=JSON.stringify([reelScenes,reelOpts()]); if(!reelCache||reelCache.key!==key) reelCache={key,p:makeReelPlayer(reelScenes,reelOpts())}; return reelCache.p; }
 function reelOn(){ return $("reelon").checked && reelScenes.length>0; }
 const _sceneCache=new Map();
@@ -3341,15 +3360,15 @@ function renderScenes(){
     if(sc.type==="stack"){ const ly=document.createElement("select"); ly.innerHTML='<option value="">Classic (logos top right)</option><option value="mirror">Mirrored (logos top left)</option><option value="photo">One big photo, text over its lower part</option>'; ly.value=sc.layout||""; ly.onchange=()=>{ sc.layout=ly.value; reelChanged(); }; field("Layout",ly); }
     if(sc.type==="photo"){ const ly=document.createElement("select"); ly.innerHTML='<option value="photo-top">Photo on top, text below</option><option value="text-top">Text on top, photo below</option>'; ly.value=sc.layout||"photo-top"; ly.onchange=()=>{ sc.layout=ly.value; reelChanged(); }; field("Layout",ly); }
     if(sc.type==="stack"||sc.type==="dialog"||sc.type==="photo"){ const op=document.createElement("select"); op.innerHTML='<option value="zoom">Zoom outlines (classic)</option><option value="pop">Pop</option><option value="slide">Slide up</option><option value="glitch">Glitch in</option>'; op.value=sc.open||"zoom"; op.onchange=()=>{ sc.open=op.value; reelChanged(); }; field("Windows open with",op); }
-    if(sc.type==="stack"||sc.type==="photo"){
-      const max= sc.type==="photo"? 1 : 3; sc.photos=sc.photos||[];
+    if(sc.type==="stack"||sc.type==="photo"||sc.type==="page"){
+      const max= sc.type==="photo"? 1 : 3, pg=sc.type==="page"; sc.photos=sc.photos||[];
       const pw=document.createElement("div"); pw.className="rphotos";
-      const cap=document.createElement("span"); cap.className="rlabel"; cap.textContent= sc.type==="photo"? "Photo (its title bar text below)" : "Photos in the white windows behind (up to 3, front one first)"; pw.append(cap);
+      const cap=document.createElement("span"); cap.className="rlabel"; cap.textContent= sc.type==="photo"? "Photo (its title bar text below)" : pg? "Cut-outs that bob to the beat (up to 3; a PNG with a see-through background works best)" : "Photos in the white windows behind (up to 3, front one first)"; pw.append(cap);
       sc.photos.forEach((ph,k)=>{ const r=document.createElement("div"); r.className="rphoto";
         const im=reelImgs.get(ph.key), th=document.createElement("div"); th.className="rthumb"; if(im) th.style.backgroundImage=`url("${im.src}")`; else th.textContent="?";
-        const ci=document.createElement("input"); ci.type="text"; ci.maxLength=60; ci.value=ph.caption||""; ci.placeholder="Title bar text"; ci.setAttribute("aria-label",`Title bar text for ${ph.name}`); ci.oninput=()=>{ ph.caption=ci.value; reelChanged(); };
+        const ci=document.createElement("input"); ci.type="text"; ci.maxLength=60; ci.value=ph.caption||""; ci.placeholder= pg? "Pops in with the word… (optional)" : "Title bar text"; ci.setAttribute("aria-label", pg? `Word that brings in ${ph.name}` : `Title bar text for ${ph.name}`); ci.oninput=()=>{ ph.caption=ci.value; reelChanged(); };
         r.append(th,ci,btn("✕",`Remove photo ${ph.name}`,()=>{ idbDel(ph.key); reelImgs.delete(ph.key); sc.photos.splice(k,1); reelChanged(true); })); pw.append(r); });
-      if(sc.photos.length<max){ const add=btn(sc.photos.length? "+ Another photo" : "+ Add photo",`Add a photo to scene ${i+1}`,()=>{ reelPickFor=sc; $("reelfile").multiple= max-sc.photos.length>1; $("reelfile").value=""; $("reelfile").click(); }); pw.append(add); }
+      if(sc.photos.length<max){ const add=btn(pg? (sc.photos.length? "+ Another cut-out" : "+ Add a cut-out") : sc.photos.length? "+ Another photo" : "+ Add photo",`Add a photo to scene ${i+1}`,()=>{ reelPickFor=sc; $("reelfile").multiple= max-sc.photos.length>1; $("reelfile").value=""; $("reelfile").click(); }); pw.append(add); }
       d.append(pw);
     }
     if(sc.type!=="page"){
